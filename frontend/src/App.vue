@@ -1,46 +1,29 @@
 <script setup>
-import { computed, onMounted, ref } from "vue";
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
-const health = ref(null);
-const error = ref("");
-
-const backendStatus = computed(() => {
-  if (health.value?.status === "ok") {
-    return "Backend: conectado";
-  }
-
-  if (error.value) {
-    return "Backend: sin conexion";
-  }
-
-  return "Backend: verificando";
-});
-
-onMounted(async () => {
-  try {
-    const response = await fetch(`${apiBaseUrl}/health`);
-
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    health.value = await response.json();
-  } catch (caughtError) {
-    error.value = caughtError instanceof Error ? caughtError.message : "Error desconocido";
-  }
-});
+import TrackingDashboard from "./components/TrackingDashboard.vue";
 </script>
 
 <template>
-  <main class="shell">
-    <section class="status-panel">
-      <p class="eyebrow">Ferreteria Avenida</p>
-      <h1>FASA Social Dashboard</h1>
-      <p class="status" :class="{ connected: health?.status === 'ok', disconnected: error }">
-        {{ backendStatus }}
-      </p>
-      <p class="service" v-if="health?.service">Servicio: {{ health.service }}</p>
-    </section>
-  </main>
+  <div class="app">
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">F</span>
+        <div class="brand-text">
+          <strong>FASA</strong>
+          <span>Ferretería Avenida</span>
+        </div>
+      </div>
+      <nav class="app-nav" aria-label="Secciones">
+        <span class="nav-link is-active" aria-current="page">Seguimiento</span>
+      </nav>
+    </header>
+
+    <main class="app-main">
+      <TrackingDashboard />
+    </main>
+
+    <footer class="app-footer">
+      <span>FASA · Tablero gerencial</span>
+      <span>Métricas de Meta recolectadas por n8n</span>
+    </footer>
+  </div>
 </template>
