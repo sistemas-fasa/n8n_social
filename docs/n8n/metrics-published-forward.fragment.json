@@ -1,0 +1,28 @@
+{
+  "parameters": {
+    "method": "POST",
+    "url": "http://backend:8000/metrics/published",
+    "authentication": "genericCredentialType",
+    "genericAuthType": "httpHeaderAuth",
+    "sendBody": true,
+    "specifyBody": "json",
+    "jsonBody": "={{ JSON.stringify($json) }}",
+    "options": {}
+  },
+  "id": "a7d4c1f9-2e83-4b56-91c0-3f8a5e2d6b33",
+  "name": "POST /metrics/published (resultado scheduler)",
+  "type": "n8n-nodes-base.httpRequest",
+  "typeVersion": 4.2,
+  "position": [
+    0,
+    0
+  ],
+  "credentials": {
+    "httpHeaderAuth": {
+      "id": "REEMPLAZAR_CREDENTIAL_ID",
+      "name": "FASA Metrics API"
+    }
+  },
+  "onError": "continueRegularOutput",
+  "notes": "Fragmento opcional: pegarlo como rama lateral despues del resultado de publicacion. Debe quedar con Continue On Fail / Continue (using regular output) para no romper la publicacion."
+}
