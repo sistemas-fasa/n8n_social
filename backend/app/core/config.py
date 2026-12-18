@@ -19,6 +19,17 @@ class Settings(BaseSettings):
     asset_public_verify_base_url: str | None = None
     asset_max_size_mb: int = 50
 
+    metrics_collect_secret: str = ""
+    metrics_late_tolerance_hours: int = 2
+    metrics_max_attempts: int = 3
+    metrics_claim_lease_minutes: int = 15
+    metrics_max_windows_per_run: int = 100
+
+    n8n_instagram_metrics_webhook_url: str = ""
+    n8n_facebook_metrics_webhook_url: str = ""
+    n8n_webhook_token: str = ""
+    n8n_webhook_timeout_seconds: float = 30.0
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

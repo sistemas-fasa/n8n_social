@@ -292,3 +292,130 @@ Los nombres concretos pueden ajustarse por ambiente, pero el contrato requiere:
 
 Los ejemplos versionados deben usar dominios y IDs ficticios. Nunca incluir
 tokens reales, cookies, secretos Meta, credenciales FTP ni passwords MySQL.
+
+## Contrato backend de seguimiento (24/72/168 h)
+
+El backend expone dos endpoints internos de seguimiento. n8n dispara la
+recoleccion y el dashboard consume el estado de cada pieza publicada.
+
+### POST /metrics/collect
+
+Disparado por n8n. Requiere el secreto compartido en el header
+`X-Metrics-Secret` (o `Authorization: Bearer <secreto>`). El secreto se lee de
+`METRICS_COLLECT_SECRET`; si no esta configurado el endpoint responde `503` y
+con un secreto invalido responde `401`.
+
+El backend arma los cortes de seguimiento desde `published_at` de cada canal
+publicado, solo para 24, 72 y 168 horas. Para cada ventana vencida llama al
+webhook n8n de metricas del canal (Instagram o Facebook) usando el contrato de
+este documento y persiste el snapshot devuelto.
+
+Reglas operativas:
+
+- Una ventana se captura una sola vez. Las ventanas ya capturadas no se repiten.
+- Los reclamos son atomicos y tienen lease: dos ejecuciones concurrentes no
+  procesan la misma ventana. Un reclamo vencido puede recuperarse.
+- La tolerancia tardia es acotada (`METRICS_LATE_TOLERANCE_HOURS`, 2 h por
+  defecto). Si una ventana quedo fuera de esa tolerancia se marca `missed` y no
+  se rellena el pasado.
+- Un fallo del webhook marca la ventana `error` y se reintenta en la proxima
+  ejecucion hasta `METRICS_MAX_ATTEMPTS`. Un error no retryable no se reintenta.
+- La respuesta cruda se sanitiza (tokens, secretos, cookies y claves sensibles
+  se reemplazan) y se acota antes de guardarse.
+
+Respuesta:
+
+```json
+{
+  "ok": false,
+  "claimed": 2,
+  "captured": 1,
+  "errors": 1,
+  "missed": 0,
+  "windows": [
+    {
+      "window_id": 10,
+      "channel_id": 456,
+      "hours": 24,
+      "status": "captured",
+      "error": null
+    },
+    {
+      "window_id": 11,
+      "channel_id": 457,
+      "hours": 24,
+      "status": "error",
+      "error": "Meta metrics unavailable"
+    }
+  ]
+}
+```
+
+`ok` es `true` solo cuando no hubo errores en la ejecucion.
+
+### GET /metrics/tracking
+
+Devuelve una lista JSON directa, una fila por pieza/canal publicado, con las
+tres ventanas de seguimiento. Las metricas no disponibles se devuelven como
+`null`.
+
+```json
+[
+  {
+    "piece_id": "FASA-2026-0001",
+    "title": "Oferta de herramientas",
+    "platform": "instagram",
+    "media_type": "image",
+    "published_at": "2026-06-22T15:01:10Z",
+    "permalink": "https://www.instagram.com/p/example/",
+    "windows": [
+      {
+        "hours": 24,
+        "due_at": "2026-06-23T15:01:10Z",
+        "status": "captured",
+        "captured_at": "2026-06-23T15:05:02Z",
+        "views": 1500,
+        "reach": 1200,
+        "likes": 38,
+        "reactions": null,
+        "comments": 4,
+        "shares": 2,
+        "saves": 6,
+        "engagements": 50,
+        "impressions": 1500
+      },
+      {
+        "hours": 72,
+        "due_at": "2026-06-25T15:01:10Z",
+        "status": "pending",
+        "captured_at": null,
+        "views": null,
+        "reach": null,
+        "likes": null,
+        "reactions": null,
+        "comments": null,
+        "shares": null,
+        "saves": null,
+        "engagements": null,
+        "impressions": null
+      }
+    ]
+  }
+]
+```
+
+`media_type` es `video` cuando el asset asociado es de tipo video y `image` en
+el resto de los casos. `status` de cada ventana es `pending`, `due`, `missed`,
+`captured` o `error`.
+
+### Variables de entorno del seguimiento
+
+- `METRICS_COLLECT_SECRET`: secreto compartido con n8n para `POST /metrics/collect`.
+- `METRICS_LATE_TOLERANCE_HOURS`: tolerancia tardia maxima, 2 por defecto.
+- `METRICS_MAX_ATTEMPTS`: reintentos maximos por ventana, 3 por defecto.
+- `METRICS_CLAIM_LEASE_MINUTES`: lease del reclamo concurrente, 15 por defecto.
+- `METRICS_MAX_WINDOWS_PER_RUN`: tope de ventanas por ejecucion, 100 por defecto.
+- `N8N_INSTAGRAM_METRICS_WEBHOOK_URL`: webhook de metricas Instagram.
+- `N8N_FACEBOOK_METRICS_WEBHOOK_URL`: webhook de metricas Facebook.
+- `N8N_WEBHOOK_TOKEN`: token interno opcional para invocar n8n.
+- `N8N_WEBHOOK_TIMEOUT_SECONDS`: timeout de los webhooks n8n, 30 por defecto.

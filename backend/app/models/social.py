@@ -1,6 +1,17 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, JSON, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
@@ -16,6 +27,8 @@ SocialPostStatus = (
 )
 SocialPostChannelStatus = SocialPostStatus
 SocialPlatform = ("instagram", "facebook")
+SocialMetricWindowStatus = ("pending", "due", "missed", "captured", "error")
+SocialMetricWindowHours = (24, 72, 168)
 
 
 class TimestampMixin:
@@ -124,6 +137,7 @@ class SocialPostChannel(UpdatedTimestampMixin, Base):
 
     social_post: Mapped[SocialPost] = relationship(back_populates="channels")
     metric_snapshots: Mapped[list["SocialMetricSnapshot"]] = relationship(back_populates="social_post_channel")
+    metric_windows: Mapped[list["SocialMetricWindow"]] = relationship(back_populates="social_post_channel")
 
 
 class SocialMetricSnapshot(TimestampMixin, Base):
@@ -132,6 +146,7 @@ class SocialMetricSnapshot(TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     social_post_channel_id: Mapped[int] = mapped_column(ForeignKey("social_post_channels.id"), nullable=False)
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    views: Mapped[int | None] = mapped_column(Integer, nullable=True)
     likes: Mapped[int | None] = mapped_column(nullable=True)
     comments: Mapped[int | None] = mapped_column(nullable=True)
     shares: Mapped[int | None] = mapped_column(nullable=True)
@@ -143,3 +158,33 @@ class SocialMetricSnapshot(TimestampMixin, Base):
     raw_metrics_response: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     social_post_channel: Mapped[SocialPostChannel] = relationship(back_populates="metric_snapshots")
+
+
+class SocialMetricWindow(UpdatedTimestampMixin, Base):
+    __tablename__ = "social_metric_windows"
+    __table_args__ = (
+        CheckConstraint(
+            f"status in {SocialMetricWindowStatus}",
+            name="ck_social_metric_windows_status",
+        ),
+        UniqueConstraint(
+            "social_post_channel_id",
+            "hours",
+            name="uq_social_metric_windows_channel_hours",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    social_post_channel_id: Mapped[int] = mapped_column(ForeignKey("social_post_channels.id"), nullable=False)
+    hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    snapshot_id: Mapped[int | None] = mapped_column(ForeignKey("social_metric_snapshots.id"), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    claim_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    social_post_channel: Mapped[SocialPostChannel] = relationship(back_populates="metric_windows")
+    snapshot: Mapped[SocialMetricSnapshot | None] = relationship()

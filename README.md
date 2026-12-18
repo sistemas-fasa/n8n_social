@@ -4,6 +4,11 @@ Dashboard y backend para planificar, aprobar, publicar y medir contenido social 
 
 ## Desarrollo local
 
+Para medir imágenes y videos en Instagram y Facebook a las 24 h, 72 h y
+7 días, consultar [configuración del seguimiento en n8n](docs/n8n/README.md)
+y [contratos de la API](docs/n8n-payloads.md). Los cortes de 2 h y 15 días
+del plan original quedan fuera de esta versión.
+
 ### Requisitos
 
 - Docker y Docker Compose.
